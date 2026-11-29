@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coffee Menu & Voting</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #3e2723; --bg2: #6d4c41; --bg3: #d7a86e;
+    --glass: rgba(255,255,255,.14); --glass-border: rgba(255,255,255,.3);
+    --text: #2b1d16; --muted: #7a6358; --on-bg: #fff8f0;
+    --card: #fffaf4; --accent: #c8702a; --accent2: #e8a04c;
+    --shadow: 0 10px 30px rgba(30,15,5,.3);
+  }
+  :root[data-theme="dark"] {
+    --bg1: #120b08; --bg2: #2a1a12; --bg3: #4a2f1c;
+    --glass: rgba(255,255,255,.06); --glass-border: rgba(255,255,255,.12);
+    --text: #f6e9dc; --muted: #b9a291; --card: #24170f;
+    --accent: #e8a04c; --accent2: #f2c078; --shadow: 0 10px 30px rgba(0,0,0,.55);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--on-bg);
+    font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2) 55%, var(--bg3));
+    background-size: 200% 200%; animation: flow 20s ease infinite;
+  }
+  @keyframes flow { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .blob { position: fixed; border-radius: 50%; filter: blur(70px); opacity: .35; z-index: 0; pointer-events: none; }
+  .blob.a { width: 320px; height: 320px; background: #ffb86b; top: -80px; right: -60px; animation: float 15s ease-in-out infinite; }
+  .blob.b { width: 360px; height: 360px; background: #a0522d; bottom: -120px; left: -100px; animation: float 19s ease-in-out infinite reverse; }
+  @keyframes float { 50% { transform: translate(40px, 30px) scale(1.1); } }
+
+  main { position: relative; z-index: 1; max-width: 860px; margin: 0 auto; padding: 36px 18px 80px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 26px;
+    background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(10px); }
+  h1 { margin: 0; font-size: 1.7rem; font-weight: 700; letter-spacing: -.5px; }
+  .tag { margin: 0; font-size: .85rem; opacity: .85; }
+  .theme { border: 1px solid var(--glass-border); background: var(--glass); color: var(--on-bg);
+    width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; backdrop-filter: blur(10px); transition: transform .25s; }
+  .theme:hover { transform: rotate(25deg) scale(1.08); }
+
+  .summary { display: flex; gap: 12px; flex-wrap: wrap; margin: 24px 0 8px; }
+  .stat { background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(12px);
+    border-radius: 14px; padding: 10px 18px; font-size: .85rem; }
+  .stat b { display: block; font-size: 1.25rem; }
+
+  .notice { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; font-size: .86rem; line-height: 1.5; }
+  .notice.demo { background: rgba(255,193,7,.25); border: 1px solid rgba(255,193,7,.5); }
+  .notice.err { background: rgba(214,48,49,.4); }
+  .notice:empty { display: none; }
+  .notice code { background: rgba(0,0,0,.25); padding: 1px 6px; border-radius: 6px; }
+
+  .bar-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 22px 0 0; flex-wrap: wrap; }
+  h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .seg { display: inline-flex; background: var(--glass); border: 1px solid var(--glass-border); border-radius: 999px; padding: 3px; backdrop-filter: blur(10px); }
+  .seg button { border: 0; background: transparent; color: var(--on-bg); font: inherit; font-size: .82rem; padding: 7px 14px; border-radius: 999px; cursor: pointer; opacity: .8; }
+  .seg button.on { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: #fff; opacity: 1; font-weight: 600; }
+
+  #list { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 14px; }
+  .item {
+    --c: #888; position: relative; display: grid; grid-template-columns: 56px 1fr auto; gap: 16px; align-items: center;
+    background: var(--card); color: var(--text); border-radius: 20px; padding: 16px 18px; box-shadow: var(--shadow); overflow: hidden;
+    animation: pop .45s cubic-bezier(.2,.9,.3,1.2) backwards; animation-delay: var(--d, 0s);
+  }
+  .item::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c); }
+  @keyframes pop { from { opacity: 0; transform: translateY(16px) scale(.96); } }
+  .crown { position: absolute; top: 8px; right: 14px; font-size: .72rem; font-weight: 600; color: var(--accent); }
+  .emoji { width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center; font-size: 28px;
+    background: color-mix(in srgb, var(--c) 22%, transparent); }
+  .info h3 { margin: 0; font-size: 1.08rem; display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .price { font-size: .86rem; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); padding: 2px 10px; border-radius: 99px; }
+  .info p { margin: 4px 0 10px; font-size: .84rem; color: var(--muted); line-height: 1.4; }
+  .bar { height: 7px; border-radius: 99px; background: color-mix(in srgb, var(--c) 18%, transparent); overflow: hidden; }
+  .bar i { display: block; height: 100%; width: var(--w, 0%); background: var(--c); border-radius: 99px; transition: width .5s ease; }
+  .vote { display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 92px; padding-top: 10px; }
+  .count { font-size: 1.9rem; font-weight: 700; line-height: 1; color: var(--c); }
+  .count.bump { animation: bump .35s ease; }
+  @keyframes bump { 40% { transform: scale(1.35); } }
+  .label { font-size: .7rem; color: var(--muted); margin-top: -4px; text-transform: uppercase; letter-spacing: .6px; }
+  button.vote-btn {
+    border: 0; border-radius: 999px; padding: 9px 18px; font: inherit; font-size: .88rem; font-weight: 600; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 6px 16px rgba(200,112,42,.4);
+    transition: transform .15s, box-shadow .15s;
+  }
+  button.vote-btn:hover { transform: translateY(-2px); }
+  button.vote-btn:active { transform: scale(.95); }
+  button.vote-btn:disabled { opacity: .65; cursor: default; transform: none; }
+  .float-plus { position: fixed; pointer-events: none; z-index: 20; font-weight: 700; color: var(--accent); font-size: 1.1rem; animation: rise .9s ease-out forwards; }
+  @keyframes rise { to { transform: translateY(-46px); opacity: 0; } }
+
+  @media (max-width: 560px) {
+    h1 { font-size: 1.4rem; }
+    .item { grid-template-columns: 48px 1fr; }
+    .emoji { width: 48px; height: 48px; font-size: 24px; }
+    .vote { grid-column: 1 / -1; flex-direction: row; justify-content: space-between; padding-top: 4px; }
+    .label { margin: 0 auto 0 -4px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="blob a"></div><div class="blob b"></div>
+
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo">☕</div>
+      <div>
+        <h1>Coffee Menu</h1>
+        <p class="tag">Pick your favourite and vote.</p>
+      </div>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Toggle dark mode">🌙</button>
+  </header>
+
+  <div class="summary">
+    <div class="stat"><span>Total votes</span><b id="total">0</b></div>
+    <div class="stat"><span>Leading</span><b id="leader">–</b></div>
+  </div>
+  <p class="notice" id="notice" role="status"></p>
+
+  <div class="bar-top">
+    <h2>Today's menu</h2>
+    <div class="seg" role="group" aria-label="Sort">
+      <button type="button" id="s-menu" class="on">Menu order</button>
+      <button type="button" id="s-top">Top voted</button>
+    </div>
+  </div>
+
+  <ul id="list" aria-live="polite"></ul>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const listEl = $("list"), noticeEl = $("notice");
+
+// If the page was opened straight from disk (file://), talk to the local server explicitly.
+const API = location.protocol === "file:" ? "http://localhost:8003" : "";
+
+/* The same menu as the server's, used only when the server can't be reached. */
+const MENU = [
+  { id: 1, name: "Espresso", description: "Short, intense and bold. The classic shot.", emoji: "☕", color: "#6f4e37", price: 90 },
+  { id: 2, name: "Cappuccino", description: "Equal parts espresso, steamed milk and foam.", emoji: "🥛", color: "#c68642", price: 140 },
+  { id: 3, name: "Latte", description: "Smooth and creamy with a gentle coffee flavour.", emoji: "🍼", color: "#d4a373", price: 150 },
+  { id: 4, name: "Cold Brew", description: "Steeped slowly for hours. Cool and low in acidity.", emoji: "🧊", color: "#3d5a80", price: 170 },
+  { id: 5, name: "Filter Coffee", description: "South Indian style, strong decoction with frothy milk.", emoji: "🫘", color: "#a0522d", price: 60 },
+  { id: 6, name: "Mocha", description: "Espresso meets chocolate and steamed milk.", emoji: "🍫", color: "#7b4b3a", price: 160 },
+];
+
+let demo = false;           // true while the server is unreachable
+let sortMode = "menu";      // "menu" | "top"
+let coffees = [];
+
+/* ---------- small storage helpers (never throw) ---------- */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+let memVotes = {};          // fallback if localStorage is blocked
+function demoVotes() {
+  try { return JSON.parse(store.get("demoVotes")) || memVotes; } catch (e) { return memVotes; }
+}
+function saveDemoVotes(v) { memVotes = v; store.set("demoVotes", JSON.stringify(v)); }
+function demoList() {
+  const v = demoVotes();
+  return MENU.map((m) => ({ ...m, votes: v[m.id] || 0 }));
+}
+
+/* ---------- theme ---------- */
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "dark" ? "☀️" : "🌙";
+  store.set("theme", t);
+}
+setTheme(store.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("theme").addEventListener("click", () =>
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+/* ---------- sort toggle ---------- */
+function setSort(mode) {
+  sortMode = mode;
+  $("s-menu").classList.toggle("on", mode === "menu");
+  $("s-top").classList.toggle("on", mode === "top");
+  store.set("sort", mode);
+  render(coffees);
+}
+$("s-menu").addEventListener("click", () => setSort("menu"));
+$("s-top").addEventListener("click", () => setSort("top"));
+if (store.get("sort") === "top") { sortMode = "top"; $("s-menu").classList.remove("on"); $("s-top").classList.add("on"); }
+
+/* ---------- notices ---------- */
+function showDemoNotice() {
+  noticeEl.className = "notice demo";
+  noticeEl.innerHTML = "⚠️ Server not running, so this is <b>demo mode</b>: votes are saved only in this browser. " +
+    "For the real database, run <code>python app.py</code> and open the address it prints.";
+}
+function showError(msg) { noticeEl.className = "notice err"; noticeEl.textContent = msg; }
+function clearNotice() { noticeEl.className = "notice"; noticeEl.textContent = ""; }
+
+/* ---------- rendering ---------- */
+const rows = new Map();     // id -> row elements, created once and reordered in place
+
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;   // textContent => safe from XSS
+  return n;
+}
+
+function buildRow(c, i) {
+  const li = el("li", "item");
+  li.style.setProperty("--c", c.color);
+  li.style.setProperty("--d", Math.min(i, 8) * 0.05 + "s");
+
+  const crown = el("span", "crown");
+  const emoji = el("div", "emoji", c.emoji);
+  const info = el("div", "info");
+  const nameNode = document.createTextNode(c.name);
+  const title = el("h3"); title.appendChild(nameNode);
+  const price = el("span", "price", "₹" + c.price); title.appendChild(price);
+  const desc = el("p", "", c.description);
+  const bar = el("div", "bar"); const fill = document.createElement("i"); bar.appendChild(fill);
+  info.append(title, desc, bar);
+
+  const vote = el("div", "vote");
+  const count = el("div", "count", "0");
+  const btn = el("button", "vote-btn", "👍 Vote");
+  btn.type = "button";
+  btn.setAttribute("aria-label", "Vote for " + c.name);
+  btn.addEventListener("click", (e) => castVote(c.id, btn, e));
+  vote.append(count, el("div", "label", "votes"), btn);
+
+  li.append(crown, emoji, info, vote);
+  const row = { li, crown, count, fill, emoji, nameNode, price, desc };
+  rows.set(c.id, row);
+  return row;
+}
+
+function render(list, bumpedId) {
+  coffees = list;
+  const total = list.reduce((s, c) => s + c.votes, 0);
+  const max = Math.max(1, ...list.map((c) => c.votes));
+  const byVotes = [...list].sort((a, b) => b.votes - a.votes || a.id - b.id);
+  const leader = byVotes[0];
+  $("total").textContent = total;
+  $("leader").textContent = total && leader ? leader.emoji + " " + leader.name : "–";
+
+  const ordered = sortMode === "top" ? byVotes : [...list].sort((a, b) => a.id - b.id);
+  ordered.forEach((c, i) => {
+    const row = rows.get(c.id) || buildRow(c, i);
+    // Refresh every field, not just the count, so a row can never show one
+    // coffee's name next to another coffee's votes (e.g. demo menu vs. server menu).
+    row.nameNode.nodeValue = c.name;
+    row.price.textContent = "₹" + c.price;
+    row.desc.textContent = c.description;
+    row.emoji.textContent = c.emoji;
+    row.li.style.setProperty("--c", c.color);
+    row.count.textContent = c.votes;
+    row.fill.style.setProperty("--w", (c.votes / max) * 100 + "%");
+    row.crown.textContent = total && leader && c.id === leader.id ? "👑 Most loved" : "";
+    if (c.id === bumpedId) {
+      row.count.classList.remove("bump"); void row.count.offsetWidth; row.count.classList.add("bump");
+    }
+    if (listEl.children[i] !== row.li) listEl.insertBefore(row.li, listEl.children[i] || null);
+  });
+}
+
+/* ---------- loading and voting ---------- */
+async function loadCoffees() {
+  try {
+    const res = await fetch(API + "/api/coffees");
+    if (!res.ok) throw new Error("Server answered with an error (" + res.status + ")");
+    const data = await res.json();
+    if (!Array.isArray(data)) throw new Error("Unexpected answer from the server");
+    demo = false;
+    clearNotice();
+    render(data);
+  } catch (err) {
+    // Server unreachable or wrong server: still show the menu, in demo mode.
+    demo = true;
+    showDemoNotice();
+    render(demoList());
+  }
+}
+
+async function castVote(id, btn, evt) {
+  btn.disabled = true;
+  floatPlus(evt);
+  try {
+    if (demo) {
+      const v = demoVotes(); v[id] = (v[id] || 0) + 1; saveDemoVotes(v);
+      render(demoList(), id);
+      return;
+    }
+    const res = await fetch(API + "/api/coffees/" + id + "/vote", { method: "POST" });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Could not register vote");
+    // The server's numbers are the truth: refresh the list (includes other people's votes).
+    const all = await fetch(API + "/api/coffees");
+    render(all.ok ? await all.json() : coffees.map((c) => (c.id === id ? data : c)), id);
+  } catch (err) {
+    if (err instanceof TypeError) { demo = true; showDemoNotice(); render(demoList()); }
+    else showError(err.message);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function floatPlus(evt) {
+  const p = el("div", "float-plus", "+1");
+  p.style.left = (evt.clientX || 0) - 8 + "px";
+  p.style.top = (evt.clientY || 0) - 24 + "px";
+  document.body.appendChild(p);
+  setTimeout(() => p.remove(), 900);
+}
+
+render(demoList());          // menu is visible instantly, before the server answers
+loadCoffees();
+setInterval(loadCoffees, 8000);   // pick up votes from other people, and reconnect if the server starts later
+</script>
+</body>
+</html>
