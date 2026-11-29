@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quote Generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;1,500&family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg1: #1e3c72; --bg2: #5b3f8c; --bg3: #e96e9a;
+    --glass: rgba(255,255,255,.15); --glass-border: rgba(255,255,255,.32);
+    --text: #20243d; --muted: #6c7090; --on-bg: #ffffff;
+    --card: #ffffff; --accent: #6c5ce7; --accent2: #fd79a8;
+    --shadow: 0 12px 34px rgba(20,20,50,.3);
+  }
+  :root[data-theme="dark"] {
+    --bg1: #0b1026; --bg2: #271a4a; --bg3: #3a1c3f;
+    --glass: rgba(255,255,255,.06); --glass-border: rgba(255,255,255,.13);
+    --text: #eceffd; --muted: #a3a8cc; --card: #1b1a38;
+    --accent: #a29bfe; --shadow: 0 12px 34px rgba(0,0,0,.55);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--on-bg);
+    font-family: "Poppins", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: linear-gradient(135deg, var(--bg1), var(--bg2) 55%, var(--bg3));
+    background-size: 200% 200%; animation: flow 20s ease infinite;
+  }
+  @keyframes flow { 0%,100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+  .blob { position: fixed; border-radius: 50%; filter: blur(70px); opacity: .4; z-index: 0; pointer-events: none; }
+  .blob.a { width: 320px; height: 320px; background: #ff9ff3; top: -80px; left: -60px; animation: float 15s ease-in-out infinite; }
+  .blob.b { width: 360px; height: 360px; background: #54a0ff; bottom: -120px; right: -100px; animation: float 19s ease-in-out infinite reverse; }
+  @keyframes float { 50% { transform: translate(40px, 30px) scale(1.1); } }
+
+  main { position: relative; z-index: 1; max-width: 800px; margin: 0 auto; padding: 36px 18px 80px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; font-size: 26px;
+    background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(10px); }
+  h1 { margin: 0; font-size: 1.7rem; font-weight: 700; letter-spacing: -.5px; }
+  .tag { margin: 0; font-size: .85rem; opacity: .85; }
+  .theme { border: 1px solid var(--glass-border); background: var(--glass); color: var(--on-bg);
+    width: 44px; height: 44px; border-radius: 50%; font-size: 20px; cursor: pointer; backdrop-filter: blur(10px); transition: transform .25s; }
+  .theme:hover { transform: rotate(25deg) scale(1.08); }
+
+  /* current quote */
+  .quote-card {
+    position: relative; margin-top: 26px; padding: 34px 30px 24px; border-radius: 26px; background: var(--card); color: var(--text);
+    box-shadow: var(--shadow); min-height: 230px; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .quote-card::before { content: "\201C"; position: absolute; top: 2px; left: 20px; font-family: "Playfair Display", Georgia, serif;
+    font-size: 6rem; line-height: 1; color: var(--accent); opacity: .25; }
+  .quote-card.swap .q-text, .quote-card.swap .q-author { animation: swap .5s ease; }
+  @keyframes swap { from { opacity: 0; transform: translateY(12px); } }
+  .q-text { font-family: "Playfair Display", Georgia, serif; font-style: italic; font-weight: 500; font-size: 1.55rem; line-height: 1.5; margin: 14px 0 18px; position: relative; word-wrap: break-word; }
+  .q-author { font-weight: 600; color: var(--accent); }
+  .q-author::before { content: "\2014  "; }
+  .q-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  .badge { font-size: .72rem; padding: 3px 11px; border-radius: 99px; background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--muted); }
+  .badge.live { color: #1e9e5a; background: rgba(46,204,113,.16); }
+  .badge.local { color: #b7791f; background: rgba(255,193,7,.2); }
+  .q-empty { text-align: center; color: var(--muted); margin: auto; }
+
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+  button.primary { border: 0; border-radius: 999px; padding: 13px 28px; font: inherit; font-weight: 600; color: #fff; cursor: pointer;
+    background: linear-gradient(135deg, var(--accent), var(--accent2)); box-shadow: 0 8px 20px rgba(108,92,231,.45); transition: transform .15s; }
+  button.primary:hover { transform: translateY(-2px); }
+  button.primary:active { transform: scale(.97); }
+  button.primary:disabled { opacity: .65; cursor: progress; transform: none; }
+  button.ghost { border: 1px solid var(--glass-border); background: var(--glass); color: var(--on-bg); border-radius: 999px;
+    padding: 13px 20px; font: inherit; font-weight: 500; cursor: pointer; backdrop-filter: blur(10px); transition: background .15s; }
+  button.ghost:hover { background: rgba(255,255,255,.28); }
+  .spin { display: inline-block; width: 14px; height: 14px; border: 2px solid rgba(255,255,255,.5); border-top-color: #fff; border-radius: 50%;
+    animation: rot .7s linear infinite; vertical-align: -2px; margin-right: 8px; }
+  @keyframes rot { to { transform: rotate(360deg); } }
+
+  .notice { margin: 14px 0 0; padding: 10px 14px; border-radius: 12px; font-size: .86rem; line-height: 1.5; }
+  .notice.warn { background: rgba(255,193,7,.25); border: 1px solid rgba(255,193,7,.5); }
+  .notice.err { background: rgba(214,48,49,.4); }
+  .notice:empty { display: none; }
+  .notice code { background: rgba(0,0,0,.25); padding: 1px 6px; border-radius: 6px; }
+
+  /* history */
+  .hist-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 34px 0 14px; flex-wrap: wrap; }
+  h2 { margin: 0; font-size: 1.15rem; font-weight: 600; }
+  .pill { background: var(--glass); border: 1px solid var(--glass-border); border-radius: 999px; padding: 2px 12px; font-size: .85rem; margin-left: 8px; }
+  .link { background: none; border: 0; color: var(--on-bg); opacity: .8; font: inherit; font-size: .85rem; cursor: pointer; text-decoration: underline; }
+  .link:hover { opacity: 1; }
+  #history { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+  .h-item { background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(12px); border-radius: 16px; padding: 14px 16px;
+    animation: pop .4s cubic-bezier(.2,.9,.3,1.2) backwards; }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+  .h-text { line-height: 1.55; word-wrap: break-word; }
+  .h-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: .78rem; opacity: .85; flex-wrap: wrap; }
+  .h-foot b { font-weight: 600; }
+  .h-actions button { background: rgba(255,255,255,.18); border: 0; color: var(--on-bg); border-radius: 99px; padding: 4px 11px; font: inherit; font-size: .76rem; cursor: pointer; margin-left: 6px; }
+  .h-actions button:hover { background: rgba(255,255,255,.34); }
+  .empty { text-align: center; opacity: .85; padding: 30px 0; }
+
+  #toast { position: fixed; left: 50%; bottom: 28px; transform: translate(-50%, 100px); z-index: 10; background: #1f2340; color: #fff;
+    padding: 12px 22px; border-radius: 999px; font-size: .9rem; box-shadow: 0 10px 30px rgba(0,0,0,.35); transition: transform .35s cubic-bezier(.2,.9,.3,1.2); }
+  #toast.show { transform: translate(-50%, 0); }
+
+  @media (max-width: 560px) { h1 { font-size: 1.4rem; } .q-text { font-size: 1.25rem; } .quote-card { padding: 30px 20px 20px; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="blob a"></div><div class="blob b"></div>
+
+<main>
+  <header>
+    <div class="brand">
+      <div class="logo">💬</div>
+      <div>
+        <h1>Quote Generator</h1>
+        <p class="tag">A fresh quote every time. Every one saved to your history.</p>
+      </div>
+    </div>
+    <button class="theme" id="theme" type="button" aria-label="Toggle dark mode">🌙</button>
+  </header>
+
+  <section class="quote-card" id="card" aria-live="polite">
+    <div class="q-empty" id="empty">Press <b>New quote</b> to get your first one ✨</div>
+    <div id="quote" hidden>
+      <p class="q-text" id="qText"></p>
+      <div class="q-author" id="qAuthor"></div>
+      <div class="q-meta">
+        <span class="badge" id="qBadge"></span>
+        <span class="badge" id="qTime"></span>
+      </div>
+    </div>
+  </section>
+
+  <div class="actions">
+    <button class="primary" id="newBtn" type="button">✨ New quote</button>
+    <button class="ghost" id="copyBtn" type="button" disabled>📋 Copy</button>
+  </div>
+  <p class="notice" id="notice" role="status"></p>
+
+  <div class="hist-head">
+    <h2>History<span class="pill" id="total">0</span></h2>
+    <button class="link" id="clearBtn" type="button" hidden>Clear all</button>
+  </div>
+  <ul id="history"></ul>
+  <div class="empty" id="histEmpty">No quotes yet. Your history will appear here.</div>
+</main>
+
+<div id="toast" role="status"></div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const noticeEl = $("notice"), histEl = $("history"), newBtn = $("newBtn");
+
+/* ---------- finding the Python server ----------
+   The page may be opened in different ways: from app.py itself (best), straight from disk,
+   or through another tool (VS Code Live Server, a preview pane...). Such a tool answers
+   /api/... with an HTML page, which is not JSON. So we never assume: we ask each candidate
+   address "are you the quote app?" (/api/ping) and only use one that says yes. */
+const NO_SERVER = "Can't find the Quote server. Open a terminal in this folder, run  python app.py  " +
+  "and use the address it prints (usually http://localhost:8004).";
+const CANDIDATES = [];
+if (location.protocol !== "file:") CANDIDATES.push("");                       // same address as the page
+for (let p = 8004; p <= 8023; p++) CANDIDATES.push("http://localhost:" + p);  // app.py tries 8004, 8005, ...
+let apiBase = null;                                                           // set once the server is found
+
+async function isQuoteServer(base) {
+  try {
+    const res = await fetch(base + "/api/ping", { cache: "no-store" });
+    if (!res.ok || !(res.headers.get("content-type") || "").includes("json")) return false;
+    return (await res.json()).app === "quote-generator";
+  } catch (e) { return false; }                // network error, HTML, anything else: not our server
+}
+async function findServer() {
+  for (const base of CANDIDATES) {
+    if (await isQuoteServer(base)) { apiBase = base; return true; }
+  }
+  return false;
+}
+// Calls the Python server and always returns parsed JSON, or throws a readable Error.
+async function api(path, opts) {
+  if (apiBase === null && !(await findServer())) throw new Error(NO_SERVER);
+  let res;
+  try { res = await fetch(apiBase + path, opts); }
+  catch (e) {                                   // server went away: look again once
+    apiBase = null;
+    if (!(await findServer())) throw new Error(NO_SERVER);
+    res = await fetch(apiBase + path, opts);
+  }
+  const text = await res.text();
+  let data;
+  try { data = JSON.parse(text); }
+  catch (e) { apiBase = null; throw new Error("The server sent a web page instead of data. " + NO_SERVER); }
+  return { res, data };
+}
+const friendly = (err) => (err instanceof TypeError ? NO_SERVER : err.message);
+
+/* ---------- theme ---------- */
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme").textContent = t === "dark" ? "☀️" : "🌙";
+  store.set("theme", t);
+}
+setTheme(store.get("theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+$("theme").addEventListener("click", () =>
+  setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark"));
+
+/* ---------- helpers ---------- */
+function el(tag, cls, text) {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (text !== undefined) n.textContent = text;   // textContent => safe from XSS
+  return n;
+}
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove("show"), 2000);
+}
+function timeAgo(iso) {
+  const s = Math.floor((Date.now() - new Date(iso)) / 1000);
+  if (s < 45) return "just now";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " hr ago";
+  return new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+}
+function showNotice(kind, msg) { noticeEl.className = "notice " + kind; noticeEl.textContent = msg; }
+function clearNotice() { noticeEl.className = "notice"; noticeEl.textContent = ""; }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); toast("Copied 📋"); }
+  catch (e) {
+    const ta = document.createElement("textarea"); ta.value = text; document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); toast("Copied 📋"); } catch (e2) { toast("Could not copy"); }
+    ta.remove();
+  }
+}
+const asText = (q) => "“" + q.text + "” — " + q.author;
+
+/* ---------- current quote ---------- */
+let current = null;
+function showQuote(q) {
+  current = q;
+  $("empty").hidden = true; $("quote").hidden = false;
+  $("qText").textContent = q.text;
+  $("qAuthor").textContent = q.author;
+  const b = $("qBadge");
+  b.textContent = q.live ? "🌐 Live from " + q.source : "📦 Built-in quote (API unreachable)";
+  b.className = "badge " + (q.live ? "live" : "local");
+  $("qTime").textContent = timeAgo(q.created_at);
+  $("copyBtn").disabled = false;
+  const card = $("card"); card.classList.remove("swap"); void card.offsetWidth; card.classList.add("swap");
+  if (!q.live) showNotice("warn", "The external quote API could not be reached, so a built-in quote was used (and saved). Check your internet connection.");
+  else clearNotice();
+}
+
+/* ---------- history ---------- */
+function renderHistory(items, total) {
+  histEl.replaceChildren();
+  $("total").textContent = total;
+  $("histEmpty").hidden = items.length > 0;
+  $("clearBtn").hidden = total === 0;
+  items.forEach((q, i) => {
+    const li = el("li", "h-item");
+    li.style.animationDelay = Math.min(i, 8) * 0.04 + "s";
+    li.appendChild(el("div", "h-text", "“" + q.text + "”"));
+    const foot = el("div", "h-foot");
+    const who = el("span"); who.append(el("b", "", q.author), document.createTextNode("  ·  " + timeAgo(q.created_at) + "  ·  " + q.source));
+    const acts = el("span", "h-actions");
+    const cp = el("button", "", "Copy"); cp.type = "button"; cp.addEventListener("click", () => copyText(asText(q)));
+    const del = el("button", "", "Delete"); del.type = "button"; del.addEventListener("click", () => removeOne(q.id));
+    acts.append(cp, del);
+    foot.append(who, acts);
+    li.appendChild(foot);
+    histEl.appendChild(li);
+  });
+}
+async function loadHistory() {
+  try {
+    const { res, data } = await api("/api/history");
+    if (!res.ok) throw new Error(data.error || "Could not load history");
+    renderHistory(data.items, data.total);
+    if (noticeEl.classList.contains("err")) clearNotice();
+  } catch (err) { showNotice("err", friendly(err)); }
+}
+
+/* ---------- actions ---------- */
+async function getQuote() {
+  newBtn.disabled = true;
+  newBtn.innerHTML = '<span class="spin"></span>Fetching…';
+  try {
+    const { res, data } = await api("/api/quote");
+    if (!res.ok) throw new Error(data.error || "Could not get a quote");
+    showQuote(data);
+    await loadHistory();
+  } catch (err) { showNotice("err", friendly(err)); }
+  finally { newBtn.disabled = false; newBtn.textContent = "✨ New quote"; }
+}
+async function removeOne(id) {
+  try {
+    const { res, data } = await api("/api/history/" + id, { method: "DELETE" });
+    if (!res.ok) throw new Error(data.error || "Could not delete");
+    await loadHistory(); toast("Removed 🗑");
+  } catch (err) { showNotice("err", friendly(err)); }
+}
+async function clearAll() {
+  if (!confirm("Delete the whole history?")) return;
+  try {
+    const { res, data } = await api("/api/history", { method: "DELETE" });
+    if (!res.ok) throw new Error(data.error || "Could not clear history");
+    await loadHistory(); toast("History cleared");
+  } catch (err) { showNotice("err", friendly(err)); }
+}
+
+newBtn.addEventListener("click", getQuote);
+$("copyBtn").addEventListener("click", () => current && copyText(asText(current)));
+$("clearBtn").addEventListener("click", clearAll);
+document.addEventListener("keydown", (e) => {
+  if ((e.key === " " || e.key === "Enter") && document.activeElement === document.body) { e.preventDefault(); getQuote(); }
+});
+
+loadHistory();
+setInterval(() => { if (current) $("qTime").textContent = timeAgo(current.created_at); }, 60000);
+</script>
+</body>
+</html>
