@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<title>Team Availability Tracker</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* layout: summary strip, filters, one-column roster, add form */
+:root{--bg:#f2f5f6;--panel:#fff;--fg:#17242b;--muted:#566971;--line:#d7e0e3;--accent:#1d5f8a;--on:#13795b;--onbg:#def2ea;--off:#8a5a12;--offbg:#f8ecd6;--font:"Inter",system-ui,sans-serif;--head:"Space Grotesk",var(--font)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10181c;--panel:#18232a;--fg:#e6eef1;--muted:#98abb3;--line:#2b3a43;--accent:#7cc0ea;--on:#5fd3ab;--onbg:#143a2f;--off:#e7b660;--offbg:#3b2e15;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10181c;--panel:#18232a;--fg:#e6eef1;--muted:#98abb3;--line:#2b3a43;--accent:#7cc0ea;--on:#5fd3ab;--onbg:#143a2f;--off:#e7b660;--offbg:#3b2e15;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:15px/1.5 var(--font);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:32px}
+main{max-width:720px;margin:0 auto;display:grid;gap:16px}
+h1{font:600 28px/1.2 var(--head);margin:0}
+p{margin:0}.muted{color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px}
+.summary{padding:16px;display:grid;gap:10px}
+.count{font:600 22px var(--head);font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--offbg);border-radius:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--on);transition:width .25s}
+.filters,form{display:flex;gap:8px;flex-wrap:wrap}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}button:disabled{cursor:default;opacity:.6}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.filters button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px;border-top:1px solid var(--line)}
+li:first-child{border-top:0}
+.avatar{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font-weight:600;background:var(--onbg);color:var(--on)}
+li.away .avatar{background:var(--offbg);color:var(--off)}
+.who{flex:1;min-width:120px;overflow-wrap:anywhere}.who b{display:block}
+.badge{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--onbg);color:var(--on);min-width:96px;text-align:center}
+li.away .badge{background:var(--offbg);color:var(--off)}
+.switch{width:48px;height:28px;padding:3px;border-radius:99px;background:var(--muted);border:0}
+.switch span{display:block;width:22px;height:22px;border-radius:50%;background:var(--panel);transition:transform .2s}
+.switch[aria-checked="true"]{background:var(--on)}.switch[aria-checked="true"] span{transform:translateX(20px)}
+.remove{border:0;background:none;color:var(--muted);font-size:13px;padding:4px}
+.empty{padding:28px 16px;text-align:center;color:var(--muted)}
+form{padding:16px}input{flex:1;min-width:150px}
+#msg{color:var(--off);font-weight:600}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@600&display=swap">
+<main>
+<header><h1>Team Availability Tracker</h1><p class="muted">Flip a switch to mark someone available or away. Changes are saved in this browser.</p></header>
+<section class="panel summary"><p class="count" id="count">Loading team…</p><div class="bar"><i id="fill"></i></div></section>
+<div class="filters" id="filters">
+<button data-f="all" aria-pressed="true">All</button><button data-f="on" aria-pressed="false">Available</button><button data-f="off" aria-pressed="false">Away</button>
+</div>
+<p id="msg" role="status" hidden></p>
+<section class="panel"><ul id="list"></ul><p class="empty" id="empty">Team members will appear here.</p></section>
+<form class="panel" id="add" hidden>
+<input id="name" placeholder="Name" aria-label="Name" maxlength="60" required>
+<input id="role" placeholder="Role" aria-label="Role" maxlength="60">
+<button type="submit">Add member</button>
+</form>
+</main>
+<script>
+(()=>{const K="team-availability";
+let data;try{data=JSON.parse(localStorage.getItem(K))}catch{}
+data=data||{s1:{name:"Sample User A",role:"Example: Designer",available:true},s2:{name:"Sample User B",role:"Example: Developer",available:false},s3:{name:"Sample User C",role:"Example: QA",available:true}};
+let cb;const emit=()=>cb&&cb({metadata:{fromCache:false},docs:Object.entries(data).map(([id,v])=>({id,data:()=>v}))});
+const save=next=>{try{localStorage.setItem(K,JSON.stringify(next))}catch{throw{code:"unavailable"}}data=next;emit()};
+const db={doc:p=>{const id=p.split("/")[1];return{update:async v=>save({...data,[id]:{...data[id],...v}}),delete:async()=>{const n={...data};delete n[id];save(n)}}},
+collection:()=>({add:async v=>save({...data,["m"+Date.now()]:v}),onSnapshot:f=>{cb=f;emit()}})};
+window.claude={use:async n=>n==="db"?db:null};})();
+</script>
+<script>
+(async()=>{
+const $=id=>document.getElementById(id);
+let members=[],filter="all",canWrite=true,loaded=false,db;
+const saving=new Set(),rows=new Map();
+const say=t=>{$("msg").textContent=t;$("msg").hidden=!t};
+const el=(tag,cls)=>{const e=document.createElement(tag);if(cls)e.className=cls;return e};
+function row(id){
+  const li=el("li"),av=el("span","avatar"),who=el("div","who"),name=el("b"),role=el("span","muted"),badge=el("span","badge"),sw=el("button","switch"),rm=el("button","remove");
+  av.setAttribute("aria-hidden","true");sw.type=rm.type="button";sw.setAttribute("role","switch");sw.append(el("span"));
+  who.append(name,role);li.append(av,who,badge,sw,rm);rm.textContent="Remove";
+  sw.onclick=()=>{const m=members.find(x=>x.id===id);write(id,()=>db.doc("members/"+id).update({available:!m.available}))};
+  let armed;
+  rm.onclick=()=>{if(!armed){rm.textContent="Confirm remove";armed=setTimeout(()=>{armed=0;rm.textContent="Remove"},4000);return}clearTimeout(armed);armed=0;write(id,()=>db.doc("members/"+id).delete())};
+  return {li,av,name,role,badge,sw,rm};
+}
+async function write(id,op){
+  if(saving.has(id))return;
+  saving.add(id);say("");render();
+  try{await op()}catch(e){
+    if(e.code==="invalid_argument"){canWrite=false;say("You have view-only access, so the change was not saved.")}
+    else say("The change was not saved. Check your connection and try again.");
+  }
+  saving.delete(id);render();
+}
+function render(){
+  if(!loaded)return;
+  const n=members.filter(m=>m.available).length;
+  $("count").textContent=members.length?n+" of "+members.length+" available":"No team members yet";
+  $("fill").style.width=members.length?n/members.length*100+"%":"0";
+  const shown=members.filter(m=>filter==="all"||m.available===(filter==="on"));
+  const keep=new Set(shown.map(m=>m.id));
+  for(const [id,r] of rows)if(!keep.has(id)){r.li.remove();rows.delete(id)}
+  shown.forEach((m,i)=>{
+    let r=rows.get(m.id);if(!r){r=row(m.id);rows.set(m.id,r)}
+    r.li.className=m.available?"":"away";
+    r.name.textContent=m.name;r.role.textContent=m.role;
+    r.av.textContent=m.name.split(/\s+/).map(w=>w[0]||"").join("").slice(0,2).toUpperCase();
+    r.badge.textContent=saving.has(m.id)?"Saving…":m.available?"Available":"Away";
+    r.sw.setAttribute("aria-checked",m.available);r.sw.setAttribute("aria-label",m.name+" available");
+    r.sw.disabled=!canWrite||saving.has(m.id);r.rm.hidden=!canWrite;r.rm.disabled=saving.has(m.id);
+    if($("list").children[i]!==r.li)$("list").insertBefore(r.li,$("list").children[i]||null);
+  });
+  $("empty").hidden=shown.length>0;
+  $("empty").textContent=!members.length?(canWrite?"Add your first team member below.":"No one has been added yet."):filter==="on"?"No one is available right now.":"Everyone is available.";
+  $("add").hidden=!canWrite;
+}
+$("filters").onclick=e=>{const f=e.target.dataset.f;if(!f)return;filter=f;for(const b of $("filters").children)b.setAttribute("aria-pressed",b.dataset.f===f);render()};
+const unavailable=t=>{$("count").textContent="Team unavailable";say(t)};
+db=await window.claude?.use("db");
+if(!db){unavailable("The database can't be reached in this view. Open the page while signed in to claude.ai.");return}
+const user=await window.claude.use("user");
+if(await user?.can("data.write")===false)canWrite=false;
+$("add").onsubmit=async e=>{
+  e.preventDefault();const name=$("name").value.trim(),role=$("role").value.trim(),btn=e.target.querySelector("button");
+  if(!name||btn.disabled)return;btn.disabled=true;say("");
+  try{await db.collection("members").add({name,role,available:true});e.target.reset()}
+  catch{say("Could not add the member. Your access may be view-only, or the connection dropped.")}
+  btn.disabled=false;
+};
+const timer=setTimeout(()=>say("Still waiting for the database. The list may be out of date."),10000);
+db.collection("members").onSnapshot(s=>{
+  if(!s.metadata.fromCache){clearTimeout(timer);if($("msg").textContent.startsWith("Still"))say("")}
+  members=s.docs.map(d=>{const x=d.data();return{id:d.id,name:String(x.name||"Unnamed"),role:String(x.role||""),available:x.available===true}}).sort((a,b)=>a.name.localeCompare(b.name));
+  loaded=true;render();
+},()=>{clearTimeout(timer);unavailable("The team list stopped loading. Reopen the page to try again.")});
+})();
+</script>
+
+</body></html>
